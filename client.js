@@ -1726,6 +1726,34 @@ body.${BODY_DRAG_WORKSPACE} .${PREFIX}divider-line {
         /* ---------------- region and list discovery ---------------- */
 
         /**
+         * Whether one direct child of a tree list is a Workspace section.
+         *
+         * A section is a non-row container that owns a Workspace header row.
+         * Since 0.3.0-rc.2 that row normally sits inside a HoverCard span, so
+         * the durable lookup is a guarded descendant query, not a direct-child
+         * check. The old direct-row layout and the session-only ungrouped
+         * fixture keep working through the explicit legacy arm below. The
+         * CSS-module class is only a last-resort fast path: a flat list's
+         * single-row HoverCard wrapper contains Session rows too, and must
+         * never be mistaken for a section.
+         * @param node - candidate element.
+         * @returns true for a Workspace section.
+         */
+        function isSectionNode(node) {
+          if (node === null || node === undefined) return false
+          if (!(node instanceof Element)) return false
+          if (node.getAttribute(ROW_KEY_ATTRIBUTE) !== null) return false
+          if (node.querySelector(WORKSPACE_ROW_SELECTOR) !== null) return true
+          /* Older markup (and the old fixture's session-only ungrouped bucket)
+           * has direct Session rows without the HoverCard wrapper. Keep that
+           * shape structural too, but never treat a row wrapper as a section:
+           * the target's HoverCard root is a span around exactly one row. */
+          if (node.tagName === 'DIV'
+            && node.querySelector(':scope > [data-row-key^="session:"]') !== null) return true
+          return localClass(node, 'groupSection')
+        }
+
+        /**
          * Find the tree list this half can address: a `role="tree"` list whose
          * direct children include shipped Workspace group sections. The search
          * results tree and the flat session list fail that test, so the
@@ -1733,28 +1761,6 @@ body.${BODY_DRAG_WORKSPACE} .${PREFIX}divider-line {
          * @param currentRegion - the browsing region.
          * @returns the tree list element, or null.
          */
-        /**
-         * Whether one direct child of a tree list is a Workspace section.
-         *
-         * The shipped section carries a CSS-module class whose hash changes
-         * between builds, so the class is only a fast path: the durable shape is
-         * "the section's own header row is its direct child". Using both keeps
-         * the plugin working across a Harness upgrade that renames the class.
-         * @param node - candidate element.
-         * @returns true for a Workspace section.
-         */
-        function isSectionNode(node) {
-          if (node === null || node === undefined) return false
-          if (!(node instanceof Element)) return false
-          if (localClass(node, 'groupSection')) return true
-          if (node.querySelector(':scope > ' + WORKSPACE_ROW_SELECTOR) !== null) return true
-          /* The ungrouped bucket has session rows but no Workspace header row.
-           * A flat list's children are session rows themselves, and search
-           * results carry no row key, so neither can be mistaken for a bucket. */
-          if (node.getAttribute(ROW_KEY_ATTRIBUTE) !== null) return false
-          return node.querySelector(':scope > [data-row-key^="session:"]') !== null
-        }
-
         function findSessionList(currentRegion) {
           const area = currentRegion.querySelector(LIST_AREA_SELECTOR)
           if (area === null) return null
@@ -1806,6 +1812,12 @@ body.${BODY_DRAG_WORKSPACE} .${PREFIX}divider-line {
 
         /**
          * Find the shipped section header's action cluster.
+         *
+         * The CSS-module class is only the fast path. Structurally the cluster
+         * is the direct child of the header that owns the most buttons without
+         * also owning search/form controls. In 0.3.0-rc.2 the shipped buttons
+         * sit directly in this element; the older fixture wraps each button in
+         * its own div, and both shapes resolve to the same direct child.
          * @param header - the region's section header.
          * @returns the action cluster element, or null.
          */
@@ -1816,7 +1828,19 @@ body.${BODY_DRAG_WORKSPACE} .${PREFIX}divider-line {
           for (const child of header.querySelectorAll('div')) {
             if (localClass(child, 'headerActions')) return child
           }
-          return null
+          let fallback = null
+          let fallbackButtons = 0
+          for (const child of header.children) {
+            if (child.matches('button')) continue
+            if (child.querySelector('button') === null) continue
+            if (child.querySelector('input, textarea, select') !== null) continue
+            const buttonCount = child.querySelectorAll('button').length
+            if (buttonCount > fallbackButtons) {
+              fallback = child
+              fallbackButtons = buttonCount
+            }
+          }
+          return fallback
         }
 
         /**

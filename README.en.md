@@ -15,7 +15,7 @@ This plugin adds two layers to the sidebar:
 
 ## Install
 
-**Requires** DeepSeek Harness `0.2.3-alpha.2` or newer — the manifest declares an `engines.dsh` range and older releases refuse the install. The plugin is plain JavaScript with no build step, so installing from git needs no `allowBuilds` permission.
+**Requires** DeepSeek Harness `0.3.0-rc.2` through the `0.3.x` line — the manifest declares `engines.dsh` as `^0.3.0-rc.2`, so older releases and versions from `0.4.0` onward are refused. The plugin is plain JavaScript with no build step, so installing from git needs no `allowBuilds` permission.
 
 From GitHub (`v1.0.0` is a tag; omit it to track `main`):
 
@@ -97,7 +97,7 @@ Text always uses the shipped theme text colours, so contrast never depends on th
 - **Where it lives**: category definitions (name, colour, member Workspace ids, collapsed state) are a browser-local UI preference in `localStorage` under `dsh.workspace.categories.v1`, the same family as the shipped sidebar view store. The plugin never writes Workspace or Session data and never talks to the network; turning it off keeps the definitions and turning it back on restores them.
 - **Why CSS `order`**: Workspace rows are rendered by React, so the plugin never moves a React-owned node. It turns the list into a vertical flex container, changes only the `order` of each Workspace section, and injects its own block, title and surface nodes. Membership stores Workspace ids alone; the in-category order still follows the shipped Workspace order, so native drag reordering keeps working.
 - **How a block wraps its cards**: an absolutely positioned rounded background layer sits inside the list below the cards (`z-index` under them) and is measured from the actual position of the title and the visible member cards. Title and cards draw on top of it, which yields "cards inside a container" without moving React nodes. Layout runs in two phases: every node's order is set first, then the blocks are measured, so a block is never sized from a half-reordered list.
-- **No hashed-class dependency**: the section shape is recognised from `data-slot` / `data-sidebar-*` / `data-row-key` / `role="tree"`, with the CSS-modules class only as a fast path; the stylesheet anchors on markers the plugin writes itself (`data-dsh-wsc-section` and friends). A Harness upgrade that renames the generated class does not silently disable the feature.
+- **No hashed-class dependency**: the section shape is recognised from `data-slot` / `data-sidebar-*` / `data-row-key` / `role="tree"`, using descendant queries through the 0.3.0-rc.2 HoverCard row wrapper, with the CSS-modules class only as a fast path; the stylesheet anchors on markers the plugin writes itself (`data-dsh-wsc-section` and friends). A Harness upgrade that renames the generated class does not silently disable the feature.
 - **Hot-reload safety**: a new activation asks the previous one to tear itself down (DOM, listeners, observers, timers, styles, subscriptions), then sweeps whatever even older versions left behind; every asynchronous callback checks whether it is already disposed. A normal hot reload never stacks a second set of category frames.
 - **Inspection surface**: a read-only Client service `workspaceCategories` exposes `getSnapshot()` with the definitions, collapse state and layout mode.
 
@@ -114,13 +114,13 @@ Text always uses the shipped theme text colours, so contrast never depends on th
 - The block geometry depends on the current sidebar DOM. If that structure changes substantially the plugin degrades to "no decoration" and logs one notice, rather than erroring or garbling the list.
 - Search results and the narrow rail render no Workspace rows, so no category UI appears there.
 - Filing is drag-driven. Keyboard covers collapse, reorder, rename and delete, but filing a Workspace into a category still requires a drag.
-- Automated visual verification is limited: the suite covers DOM behaviour (16 scenarios, 92 assertions); pixel-level appearance still needs a look in the app.
+- Automated visual verification is limited: the suite covers DOM behaviour (16 scenarios, 104 assertions); pixel-level appearance still needs a look in the app.
 
 ## Development and verification
 
 ```sh
 npm install      # jsdom, for the tests only
-npm test         # syntax check + 92 assertions
+npm test         # syntax check + 104 assertions
 ```
 
 `tools/verify-core.mjs` rebuilds the real sidebar shape with jsdom, loads the **real** `client.js`, and covers: the injected button's position, create/rename/recolor/collapse/delete, filing and un-filing, pointer and keyboard reordering, persistence across activations, hot-reload takeover, structural fallback after a class rename, language switching, screen-reader announcements, corrupt-store tolerance, and pruning when a Workspace disappears. CI runs the same checks on every push.

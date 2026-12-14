@@ -5,9 +5,10 @@
  * The plugin's whole job is to reorganize a live sidebar, so the checks run the
  * **real** `client.js` against a **real DOM** (jsdom) that reproduces the shapes
  * the installed Harness renders: the `data-slot` / `data-sidebar-*` seams, one
- * `role="tree"` seat holding section elements that each start with their
- * `data-row-key="workspace:<id>"` header row, the section header's action
- * cluster, and a session row per Workspace.
+ * `role="tree"` seat holding section elements that own their Workspace header
+ * row and Session rows, the HoverCard wrapper around ordinary rows, and the
+ * section header's action cluster. The legacy direct-row shape stays available
+ * as an option so the structural fallback covers both fixtures.
  *
  * What is covered:
  *   - the injected button sits right of the shipped add-workspace control;
@@ -17,7 +18,8 @@
  *   - reorder categories by dragging a header, and by keyboard;
  *   - persistence across a fresh activation, and single-instance takeover when
  *     a hot reload mounts a second copy;
- *   - structural fallback when the shipped CSS-module class name changes;
+ *   - structural fallback when both shipped CSS-module class names change,
+ *     for HoverCard-wrapped and legacy direct rows;
  *   - Chinese and English copy.
  *
  * The DOM has no layout, so band geometry is asserted structurally (order,
@@ -71,35 +73,56 @@ const JSDOM = loadJsdom()
  * @param {object} options
  * @param {string[]} options.workspaces - Workspace ids, in shipped order.
  * @param {string} [options.sectionClass] - class the shipped build uses.
+ * @param {string} [options.actionsClass] - class of the shipped action cluster.
  * @param {boolean} [options.nested] - render the nested Workspace tree shape.
+ * @param {boolean} [options.hoverCardRows] - wrap ordinary rows as target Rows.tsx does (default true).
+ * @param {boolean} [options.flat] - render a flat Session list instead of Workspace sections.
  * @returns {string} the markup.
  */
-function sidebarMarkup({ workspaces, sectionClass = 'Kjh-qa_groupSection', nested = false }) {
+function sidebarMarkup({
+  workspaces,
+  sectionClass = 'Kjh-qa_groupSection',
+  actionsClass = 'Kjh-qa_headerActions',
+  nested = false,
+  hoverCardRows = true,
+  flat = false,
+}) {
   const indent = nested ? ' style="--dsh-workspace-indent: 12px"' : ' style="--dsh-workspace-indent: 0px"'
-  const sections = workspaces.map(id => `
-        <div class="${sectionClass}"${indent}>
+  const wrapRow = markup => hoverCardRows ? `<span class="ymhpQG_root">${markup}</span>` : markup
+  const workspaceRow = id => wrapRow(`
           <div data-row-key="workspace:${id}" role="treeitem" aria-expanded="true" class="Kjh-qa_projectRow">
             <span class="JoiKIa_projectText">${id}</span>
-          </div>
-          <div class="Kjh-qa_sessionRow" data-row-key="session:s-${id}" role="treeitem">s-${id}</div>
+          </div>`)
+  const sessionRow = key => wrapRow(`
+          <div class="Kjh-qa_sessionRow" data-row-key="session:${key}" role="treeitem">${key}</div>`)
+  const sections = workspaces.map(id => `
+        <div class="${sectionClass}"${indent}>
+          ${workspaceRow(id)}
+          ${sessionRow(`s-${id}`)}
         </div>`).join('')
+  // The ungrouped pseudo-Workspace has no createdAt, so target Rows.tsx returns
+  // its bare workspace row and wraps only its session rows in HoverCard.
   const ungrouped = `
         <div class="${sectionClass}"${indent}>
-          <div class="Kjh-qa_sessionRow" data-row-key="session:s-ungrouped" role="treeitem">ungrouped</div>
+          <div data-row-key="workspace:" role="treeitem" aria-expanded="true" class="Kjh-qa_projectRow">
+            <span class="JoiKIa_projectText">ungrouped</span>
+          </div>
+          ${sessionRow('s-ungrouped')}
         </div>`
+  const flatSessions = ['s-alpha', 's-beta'].map(sessionRow).join('')
   return `<!doctype html><html lang="zh"><head></head><body data-ds-dark-theme>
     <div data-slot="sidebar.workspaces" class="Kjh-qa_root">
       <div class="Kjh-qa_sectionHeader" data-sidebar-workspace-header>
         <span class="Kjh-qa_sectionLabel Kjh-qa_wide">工作区</span>
         <div class="Kjh-qa_searchSlot"><div class="Kjh-qa_search"><button type="button" aria-label="搜索会话"></button></div></div>
-        <div class="Kjh-qa_headerActions">
+        <div class="${actionsClass}">
           <div class="Kjh-qa_actionWrap"><button type="button" aria-label="视图选项"></button></div>
           <div class="Kjh-qa_actionWrap"><button type="button" aria-label="添加工作区"></button></div>
         </div>
       </div>
       <div class="Kjh-qa_listArea" data-sidebar-list-area>
         <div role="tree" aria-label="会话" class="Kjh-qa_list">
-${sections}${ungrouped}
+${flat ? flatSessions : sections + ungrouped}
         </div>
       </div>
     </div>
@@ -112,7 +135,10 @@ ${sections}${ungrouped}
  * @param {object} options
  * @param {string[]} [options.workspaces]
  * @param {string} [options.sectionClass]
+ * @param {string} [options.actionsClass]
  * @param {boolean} [options.nested]
+ * @param {boolean} [options.hoverCardRows]
+ * @param {boolean} [options.flat]
  * @param {string} [options.locale]
  * @param {string} [options.storage] - pre-seeded localStorage blob.
  */
@@ -121,7 +147,10 @@ function boot(options = {}) {
   const dom = new JSDOM(sidebarMarkup({
     workspaces,
     sectionClass: options.sectionClass,
+    actionsClass: options.actionsClass,
     nested: options.nested,
+    hoverCardRows: options.hoverCardRows,
+    flat: options.flat,
   }), {
     url: 'https://dsh.test/',
     pretendToBeVisual: true,
@@ -431,10 +460,10 @@ async function scenarioFileAndUnfile() {
     await flush()
 
     deepEqual('files the dragged Workspace', page.store().categories[0].workspaceIds, ['alpha'])
-    equal('stamps its section as a member', $(page.document, '[data-row-key="workspace:alpha"]').parentElement.getAttribute('data-dsh-wsc-member'), id)
+    equal('stamps its section as a member', $(page.document, '[data-row-key="workspace:alpha"]').closest('[data-dsh-wsc-section]').getAttribute('data-dsh-wsc-member'), id)
     equal(
       'member section is marked for the stylesheet',
-      $(page.document, '[data-row-key="workspace:alpha"]').parentElement.getAttribute('data-dsh-wsc-section'),
+      $(page.document, '[data-row-key="workspace:alpha"]').closest('[data-dsh-wsc-section]').getAttribute('data-dsh-wsc-section'),
       'member',
     )
 
@@ -448,7 +477,7 @@ async function scenarioFileAndUnfile() {
     deepEqual('drag below the divider unfiles it', page.store().categories[0].workspaceIds, [])
     equal(
       'section returns to the plain shape',
-      $(page.document, '[data-row-key="workspace:alpha"]').parentElement.getAttribute('data-dsh-wsc-section'),
+      $(page.document, '[data-row-key="workspace:alpha"]').closest('[data-dsh-wsc-section]').getAttribute('data-dsh-wsc-section'),
       'plain',
     )
 
@@ -574,21 +603,35 @@ async function scenarioSingleInstance() {
 }
 
 async function scenarioStructuralFallback() {
-  // The shipped CSS-module hash changed: no `groupSection` anywhere.
-  const page = boot({ sectionClass: 'Q9xLm2_section' })
-  try {
-    await flush()
-    check('structural fallback still finds the list', addButton(page.document) !== null)
-    addButton(page.document).dispatchEvent(mouseEvent(page.window, 'click'))
-    await flush()
-    equal('structural fallback still creates a category', page.store().categories.length, 1)
-    dragEvent(page.window, 'dragstart', $(page.document, '[data-row-key="workspace:gamma"]'))
-    dragEvent(page.window, 'dragover', band(page.document, 0), { clientY: 4 })
-    dragEvent(page.window, 'drop', band(page.document, 0), { clientY: 4 })
-    await flush()
-    deepEqual('structural fallback still files a Workspace', page.store().categories[0].workspaceIds, ['gamma'])
-  } finally {
-    page.cleanup()
+  for (const [shape, hoverCardRows] of [
+    ['HoverCard-wrapped rows', true],
+    ['legacy direct rows', false],
+  ]) {
+    // Both shipped CSS-module hashes changed: no `groupSection` or `headerActions`.
+    const page = boot({
+      sectionClass: 'Q9xLm2_section',
+      actionsClass: 'Q9xLm2_actions',
+      hoverCardRows,
+    })
+    try {
+      await flush()
+      equal(`${shape}: all sections are recognised without the shipped class`, sections(page.document).length, 4)
+      check(`${shape}: structural fallback still finds the list`, addButton(page.document) !== null)
+      check(
+        `${shape}: structural fallback picks the action cluster, not the search slot`,
+        addButton(page.document).parentElement.querySelector('button[aria-label="添加工作区"]') !== null,
+      )
+      addButton(page.document).dispatchEvent(mouseEvent(page.window, 'click'))
+      await flush()
+      equal(`${shape}: structural fallback still creates a category`, page.store().categories.length, 1)
+      dragEvent(page.window, 'dragstart', $(page.document, '[data-row-key="workspace:gamma"]'))
+      dragEvent(page.window, 'dragover', band(page.document, 0), { clientY: 4 })
+      dragEvent(page.window, 'drop', band(page.document, 0), { clientY: 4 })
+      await flush()
+      deepEqual(`${shape}: structural fallback still files a Workspace`, page.store().categories[0].workspaceIds, ['gamma'])
+    } finally {
+      page.cleanup()
+    }
   }
 }
 
@@ -602,13 +645,19 @@ async function scenarioNestedTreeAndFlatView() {
     nested.cleanup()
   }
 
-  const flat = boot({ workspaces: [] })
-  try {
-    await flush()
-    // A flat/restricted list has no Workspace section at all.
-    equal('a list without sections shows no categories', headers(flat.document).length, 0)
-  } finally {
-    flat.cleanup()
+  for (const [shape, hoverCardRows] of [
+    ['HoverCard-wrapped rows', true],
+    ['legacy direct rows', false],
+  ]) {
+    const flat = boot({ flat: true, hoverCardRows })
+    try {
+      await flush()
+      equal(`${shape}: a flat Session list has no recognised sections`, sections(flat.document).length, 0)
+      equal(`${shape}: a flat Session list gets no category button`, addButton(flat.document), null)
+      equal(`${shape}: a flat Session list shows no categories`, headers(flat.document).length, 0)
+    } finally {
+      flat.cleanup()
+    }
   }
 }
 
@@ -807,7 +856,7 @@ async function scenarioOrderingAndPruning() {
     const list = $(page.document, '[role="tree"]')
     const orderOf = node => Number(node.style.order || 0)
     const headerOrder = orderOf(headers(page.document)[0])
-    const ungrouped = $$(page.document, '[data-row-key^="session:s-ungrouped"]')[0].parentElement
+    const ungrouped = $(page.document, '[data-row-key^="session:s-ungrouped"]').closest('[data-dsh-wsc-section]')
     check('the ungrouped bucket has an explicit order', ungrouped.style.order !== '')
     check('categories stay above uncategorized rows', headerOrder < orderOf(ungrouped), `header ${headerOrder} vs bucket ${orderOf(ungrouped)}`)
 

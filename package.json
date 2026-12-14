@@ -31,7 +31,7 @@
     "url": "https://github.com/Rayzenchen/dsh-workspace-categories/issues"
   },
   "engines": {
-    "dsh": "^0.2.3-alpha.2",
+    "dsh": "^0.3.0-rc.2",
     "node": ">=20"
   },
   "meta": {
