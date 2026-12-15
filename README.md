@@ -17,10 +17,10 @@
 
 **要求**：DeepSeek Harness `0.3.0-rc.2` 起的 `0.3.x`（清单里的 `engines.dsh` 为 `^0.3.0-rc.2`，更老的版本以及 `0.4.0` 起会被拒绝）。纯 JavaScript，没有构建步骤，从 git 安装不需要额外的 `allowBuilds` 许可。
 
-从 GitHub 安装（`v1.0.0` 是标签，也可以省略跟 `main`）：
+从 GitHub 安装（`v1.0.1` 是标签，也可以省略跟 `main`）：
 
 ```sh
-dsh plugin --profile <profile> add github:Rayzenchen/dsh-workspace-categories#v1.0.0
+dsh plugin --profile <profile> add github:Rayzenchen/dsh-workspace-categories#v1.0.1
 ```
 
 从本地目录安装：
@@ -126,6 +126,10 @@ npm test         # 语法检查 + 104 项断言
 `tools/verify-core.mjs` 用 jsdom 复刻真实侧边栏结构，加载**真实的** `client.js`，覆盖：注入按钮位置、新建/重命名/改色/收起/删除、拖入与拖出、指针与键盘排序、刷新后持久化、热更新接管、哈希类名变更后的结构回退、双语切换、屏幕阅读器播报、损坏存储的容错、工作区消失后的清理。CI 在每次推送时跑同一套检查。
 
 ## 版本历史
+
+### 1.0.1
+
+适配 DSH 0.3.0-rc.2：版本声明收紧为 `^0.3.0-rc.2`，兼容 HoverCard 包装后的工作区行，结构识别不再依赖哈希类名。
 
 ### 1.0.0
 

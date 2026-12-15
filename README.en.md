@@ -17,10 +17,10 @@ This plugin adds two layers to the sidebar:
 
 **Requires** DeepSeek Harness `0.3.0-rc.2` through the `0.3.x` line — the manifest declares `engines.dsh` as `^0.3.0-rc.2`, so older releases and versions from `0.4.0` onward are refused. The plugin is plain JavaScript with no build step, so installing from git needs no `allowBuilds` permission.
 
-From GitHub (`v1.0.0` is a tag; omit it to track `main`):
+From GitHub (`v1.0.1` is a tag; omit it to track `main`):
 
 ```sh
-dsh plugin --profile <profile> add github:Rayzenchen/dsh-workspace-categories#v1.0.0
+dsh plugin --profile <profile> add github:Rayzenchen/dsh-workspace-categories#v1.0.1
 ```
 
 From a local directory:
@@ -126,6 +126,10 @@ npm test         # syntax check + 104 assertions
 `tools/verify-core.mjs` rebuilds the real sidebar shape with jsdom, loads the **real** `client.js`, and covers: the injected button's position, create/rename/recolor/collapse/delete, filing and un-filing, pointer and keyboard reordering, persistence across activations, hot-reload takeover, structural fallback after a class rename, language switching, screen-reader announcements, corrupt-store tolerance, and pruning when a Workspace disappears. CI runs the same checks on every push.
 
 ## Version history
+
+### 1.0.1
+
+DSH 0.3.0-rc.2 compatibility: declared `engines.dsh: ^0.3.0-rc.2`, followed the HoverCard row wrappers, and removed structural dependence on hashed class names.
 
 ### 1.0.0
 
